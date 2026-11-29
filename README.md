@@ -53,9 +53,13 @@ The ROI is always centred on the phantom.
 The following corrections can be applied:
 
 - Bandwidth
-- Pixel Size (includes slice width)
-- Number of Averages
 - Number of Phase Encode Steps
+- Pixel Size
+- Slice Thickness
+- Number of Averages
+
+These are shown in the `user corrected SNR` field, bandwidth and number of phase encode steps can be normalised to a specific referance value.
+The `corrected SNR` field has all of these on, and the bandwidth and number of phase encode steps are normalised to one.
 
 A button for showing the subtraction image is included.
 

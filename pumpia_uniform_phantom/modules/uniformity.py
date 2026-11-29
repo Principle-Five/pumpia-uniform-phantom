@@ -36,7 +36,9 @@ class Uniformity(PhantomModule):
     size = PercField(70, verbose_name="Size (%)")
     kernel_bool = BoolField(verbose_name="Apply Low Pass Kernel")
 
-    uniformity = FloatField(verbose_name="Uniformity (%)", read_only=True)
+    uniformity = FloatField(verbose_name="Uniformity (%)",
+                            reset_on_analysis=True,
+                            read_only=True)
 
     uniformity_roi = GeneralROIField("Uniformity ROI", default_type="ROI rectangle")
 

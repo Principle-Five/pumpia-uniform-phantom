@@ -36,20 +36,42 @@ class SubSNR(PhantomModule):
     series_name2 = StringField(read_only=True)
 
     size = PercField(70, verbose_name="Size (%)")
-    ref_bandwidth = FloatField(1, verbose_name="Reference Bandwidth (Hz/px)")
     bw_cor_bool = BoolField(verbose_name="Bandwidth Correction")
+    ref_bandwidth = FloatField(1, verbose_name="Reference Bandwidth (Hz/px)")
+    pe_cor_bool = BoolField(verbose_name="Phase Encode Correction")
+    ref_pe_steps = FloatField(1, verbose_name="Reference Number of Phase Encode Steps")
+    thicknes_bool = BoolField(verbose_name="Slice Thickness Correction")
     pix_size_bool = BoolField(verbose_name="Pixel Size Correction")
     avg_cor_bool = BoolField(verbose_name="Averages Correction")
-    pe_cor_bool = BoolField(verbose_name="Phase Encode Correction")
 
-    im_bw = FloatField(verbose_name="Image Bandwidth (Hz/px)", read_only=True)
-    pixel_size_cor = FloatField(verbose_name="Pixel Size Correction", read_only=True)
-    pe_cor = FloatField(verbose_name="Phase Encode Correction", read_only=True)
-    avg_cor = FloatField(verbose_name="Averages Correction", read_only=True)
-    signal = FloatField(read_only=True)
-    noise = FloatField(read_only=True)
-    snr = FloatField(verbose_name="SNR", read_only=True)
-    cor_snr = FloatField(verbose_name="Corrected SNR", read_only=True)
+    im_bw = FloatField(verbose_name="Image Bandwidth (Hz/px)",
+                       reset_on_analysis=True,
+                       read_only=True)
+    pixel_size_cor = FloatField(verbose_name="Pixel Size Correction",
+                                reset_on_analysis=True,
+                                read_only=True)
+    thickness_cor = FloatField(verbose_name="Slice Thickness Correction",
+                               reset_on_analysis=True,
+                               read_only=True)
+    pe_cor = FloatField(verbose_name="Phase Encode Correction",
+                        reset_on_analysis=True,
+                        read_only=True)
+    avg_cor = FloatField(verbose_name="Averages Correction",
+                         reset_on_analysis=True,
+                         read_only=True)
+    signal = FloatField(reset_on_analysis=True,
+                        read_only=True)
+    noise = FloatField(reset_on_analysis=True,
+                       read_only=True)
+    snr = FloatField(verbose_name="SNR",
+                     reset_on_analysis=True,
+                     read_only=True)
+    cor_snr = FloatField(verbose_name="Corrected SNR",
+                         reset_on_analysis=True,
+                         read_only=True)
+    user_cor_snr = FloatField(verbose_name="User Corrected SNR",
+                              reset_on_analysis=True,
+                              read_only=True)
 
     signal_roi1 = GeneralROIField("SNR ROI1", default_type="ROI rectangle")
     signal_roi2 = GeneralROIField("SNR ROI2", allow_manual_draw=False)
@@ -128,82 +150,100 @@ class SubSNR(PhantomModule):
                 self.snr = snr
 
             cor_snr = snr
+            user_snr = snr
 
             image = roi1.image
             if isinstance(image, Instance):
                 px_cor = 1
+                thk_cor = 1
                 bw_cor = 1
                 avg_cor = 1
                 pe_cor = 1
 
-                if (self.pix_size_bool
-                    and not (image.slice_thickness is None
-                             or image.pixel_spacing is None)):
-                    pix_size = image.slice_thickness, *image.pixel_spacing
-                    self.logger.info("pixel size = %s", pix_size)
-                    px_cor = 1 / math.prod(pix_size)
+                if image.slice_thickness is not None:
+                    self.logger.info("slice thickness = %s", image.slice_thickness)
+                    thk_cor = 1 / image.slice_thickness
+                    self.thickness_cor = thk_cor
+
+                if image.pixel_spacing is not None:
+                    self.logger.info("pixel spacing= %s", image.pixel_spacing)
+                    px_cor = 1 / math.prod(image.pixel_spacing)
                     self.pixel_size_cor = px_cor
 
-                if self.bw_cor_bool:
-                    ref_bw = self.ref_bandwidth
+                try:
+                    im_bw = image.get_value(MRTags.PixelBandwidth, True)
+                    self.logger.info("image bandwidth = %s", im_bw)
                     try:
-                        im_bw = image.get_value(MRTags.PixelBandwidth, True)
+                        im_bw = float(im_bw)
+                    except (ValueError, TypeError):
+                        self.logger.error("image bandwidth not convertable to float")
+                        im_bw = 1
+                except KeyError:
+                    self.logger.warning("image bandwidth not found")
+                    im_bw = 1
+                self.im_bw = im_bw
+                bw_cor = math.sqrt(im_bw)
+
+                try:
+                    im_av = image.get_value(MRTags.NumberOfAverages, True)
+                    self.logger.info("image averages = %s", im_av)
+                    try:
+                        im_av = float(im_av)
+                    except (ValueError, TypeError):
+                        im_av = 1
+                except KeyError:
+                    im_av = 1
+                    self.logger.warning("image averages not found")
+                avg_cor = 1 / math.sqrt(im_av)
+                self.avg_cor = avg_cor
+
+                try:
+                    im_pe = float(
+                        image.get_value(MRTags.NumberOfPhaseEncodingSteps, True))
+                    self.logger.info("phase encode steps from No. PE Steps tag.")
+                except (KeyError, ValueError, TypeError):
+                    try:
+                        percent_sampling = float(
+                            image.get_value(MRTags.PercentSampling, True)) / 100
                         try:
-                            im_bw = float(im_bw)
-                        except (ValueError, TypeError):
-                            im_bw = ref_bw
-                    except (KeyError,ValueError, TypeError):
-                        im_bw = ref_bw
-                    self.im_bw = im_bw
-                    bw_cor = math.sqrt(im_bw / ref_bw)
+                            num = int(max(image.get_value(MRTags.AcquisitionMatrix, True)[2:]))
+                            im_pe = percent_sampling * num
+                            self.logger.info("phase encode steps from acquisition matrix tag.")
+                        except (KeyError, ValueError, TypeError):
+                            if image.get_value(
+                                    MRTags.InPlanePhaseEncodingDirection, True) == "ROW":
+                                num = int(image.get_value(MRTags.Rows, True))
+                            else:
+                                num = int(image.get_value(MRTags.Columns, True))
+                            im_pe = percent_sampling * num
+                            self.logger.info("phase encode steps from rows/columns tag.")
+                    except (KeyError, ValueError, TypeError):
+                        im_pe = 1
+                        self.logger.warning("phase encode steps not found in DICOM tags.")
+
+                self.logger.info("phase encode steps = %s", im_pe)
+                pe_cor = 1 / math.sqrt(im_pe)
+                self.pe_cor = pe_cor
+
+                cor_snr = snr * thk_cor * px_cor * bw_cor * avg_cor * pe_cor
+
+                if self.thickness_cor:
+                    user_snr = user_snr * thk_cor
+
+                if self.pix_size_bool:
+                    user_snr = user_snr * px_cor
+
+                if self.bw_cor_bool:
+                    user_snr = user_snr * bw_cor / math.sqrt(self.ref_bandwidth)
 
                 if self.avg_cor_bool:
-                    try:
-                        im_av = image.get_value(MRTags.NumberOfAverages, True)
-                        try:
-                            im_av = float(im_av)
-                        except (ValueError, TypeError):
-                            im_av = 1
-                    except KeyError:
-                        im_av = 1
-                    avg_cor = 1 / math.sqrt(im_av)
-                    self.avg_cor = avg_cor
+                    user_snr = user_snr * avg_cor
 
                 if self.pe_cor_bool:
-                    try:
-                        im_pe = float(
-                            image.get_value(MRTags.NumberOfPhaseEncodingSteps, True))
-                        self.logger.info("phase encode steps from No. PE Steps tag.")
-                    except (KeyError, ValueError, TypeError):
-                        try:
-                            percent_sampling = float(
-                                image.get_value(MRTags.PercentSampling, True)) / 100
-                            try:
-                                num = int(max(image.get_value(MRTags.AcquisitionMatrix, True)[2:]))
-                                im_pe = percent_sampling * num
-                                self.logger.info("phase encode steps from acquisition matrix tag.")
-                            except (KeyError, ValueError, TypeError):
-                                if image.get_value(
-                                        MRTags.InPlanePhaseEncodingDirection, True) == "ROW":
-                                    num = int(image.get_value(MRTags.Rows, True))
-                                else:
-                                    num = int(image.get_value(MRTags.Columns, True))
-                                im_pe = percent_sampling * num
-                                self.logger.info("phase encode steps from rows/columns tag.")
-                        except (KeyError, ValueError, TypeError):
-                            im_pe = 1
-                            self.logger.info("phase encode steps not found in DICOM tags.")
+                    user_snr = user_snr * pe_cor * math.sqrt(self.ref_pe_steps)
 
-                    self.logger.info("phase encode steps = %s", im_pe)
-                    pe_cor = 1 / math.sqrt(im_pe)
-                    self.pe_cor = pe_cor
-
-                    pe_cor = 1 / math.sqrt(im_pe)
-                    self.pe_cor = pe_cor
-
-                cor_snr = snr * px_cor * bw_cor * avg_cor * pe_cor
-
-            self.cor_snr = float(cor_snr)
+            self.cor_snr = cor_snr
+            self.user_cor_snr = user_snr
 
     def load_commands(self):
         self.register_command("Show Subtraction Image", self.show_sub_image)

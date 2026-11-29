@@ -4,18 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pumpia-uniform-phantom"
-version = "0.0.3"
+dynamic = ["version"]
 authors = [{ name = "Zack Ravetz et al." }]
 description = "Uniform MRI phantom analysis based using the PumpIA framework."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = [
-    "pumpia == 0.6.*, >=0.6.7",
-    "scipy",
-    "numpy",
-    "pylibjpeg[all]",
-    "matplotlib",
-]
+dependencies = ["pumpia == 0.6.*, >=0.6.7", "scipy", "numpy", "matplotlib"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
@@ -28,9 +22,11 @@ classifiers = [
     'Topic :: Scientific/Engineering',
     'Topic :: Scientific/Engineering :: Image Processing',
 ]
-
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
+
+[project.optional-dependencies]
+pylibjpeg = ["pylibjpeg[all]"]
 
 [project.urls]
 Homepage = "https://www.principlefive.org.uk/"
@@ -38,8 +34,11 @@ Documentation = "https://github.com/Principle-Five/pumpia-uniform-phantom"
 Source = "https://github.com/Principle-Five/pumpia-uniform-phantom"
 Issues = "https://github.com/Principle-Five/pumpia-uniform-phantom/issues"
 
+[project.gui-scripts]
+pumpia-uniform-phantom = "pumpia_uniform_phantom.scripts.run_uniform_rpt:run_repeat_uniform"
+
 [tool.hatch.build.targets.sdist]
 include = ["pumpia_uniform_phantom*"]
 
-[project.gui-scripts]
-pumpia-uniform-phantom = "pumpia_uniform_phantom.scripts.run_uniform_rpt:run_repeat_uniform"
+[tool.hatch.version]
+path = "pumpia_uniform_phantom/__init__.py"
