@@ -40,11 +40,14 @@ class SubSNR(PhantomModule):
     ref_bandwidth = FloatField(1, verbose_name="Reference Bandwidth (Hz/px)")
     pe_cor_bool = BoolField(verbose_name="Phase Encode Correction")
     ref_pe_steps = FloatField(1, verbose_name="Reference Number of Phase Encode Steps")
-    thicknes_bool = BoolField(verbose_name="Slice Thickness Correction")
+    thickness_bool = BoolField(verbose_name="Slice Thickness Correction")
+    ref_thickness = FloatField(1, verbose_name="Reference Slice Thickness (mm)")
     pix_size_bool = BoolField(verbose_name="Pixel Size Correction")
+    ref_pix_size = FloatField(1, verbose_name="Reference Pixel Size (mm)")
     avg_cor_bool = BoolField(verbose_name="Averages Correction")
+    ref_avg = FloatField(1, verbose_name="Reference Number of Averages")
 
-    im_bw = FloatField(verbose_name="Image Bandwidth (Hz/px)",
+    bw_cor = FloatField(verbose_name="Bandwidth Correction",
                        reset_on_analysis=True,
                        read_only=True)
     pixel_size_cor = FloatField(verbose_name="Pixel Size Correction",
@@ -181,8 +184,8 @@ class SubSNR(PhantomModule):
                 except KeyError:
                     self.logger.warning("image bandwidth not found")
                     im_bw = 1
-                self.im_bw = im_bw
                 bw_cor = math.sqrt(im_bw)
+                self.bw_cor = bw_cor
 
                 try:
                     im_av = image.get_value(MRTags.NumberOfAverages, True)
@@ -227,17 +230,17 @@ class SubSNR(PhantomModule):
 
                 cor_snr = snr * thk_cor * px_cor * bw_cor * avg_cor * pe_cor
 
-                if self.thickness_cor:
-                    user_snr = user_snr * thk_cor
+                if self.thickness_bool:
+                    user_snr = user_snr * thk_cor*self.ref_thickness
 
                 if self.pix_size_bool:
-                    user_snr = user_snr * px_cor
+                    user_snr = user_snr * px_cor*(self.ref_pix_size**2)
 
                 if self.bw_cor_bool:
                     user_snr = user_snr * bw_cor / math.sqrt(self.ref_bandwidth)
 
                 if self.avg_cor_bool:
-                    user_snr = user_snr * avg_cor
+                    user_snr = user_snr * avg_cor*math.sqrt(self.ref_avg)
 
                 if self.pe_cor_bool:
                     user_snr = user_snr * pe_cor * math.sqrt(self.ref_pe_steps)
