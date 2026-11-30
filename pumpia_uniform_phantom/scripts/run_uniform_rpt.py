@@ -12,6 +12,14 @@
 # nuitka-project: --windows-console-mode=disable
 # nuitka-project: --user-package-configuration-file=dicoms.nuitka-package.config.yml
 
+# nuitka-project-set: MY_VERSION = __import__("pumpia_uniform_phantom").__version__
+# nuitka-project: --file-version={MY_VERSION}
+# nuitka-project: --product-name=PumpIA Uniform Phantom Analysis
+# nuitka-project: --file-description=PumpIA Uniform Phantom Analysis v{MY_VERSION}
+# nuitka-project: --company-name=Principle Five
+# nuitka-project: --output-filename=PumpIA Uniform Phantom Analysis v{MY_VERSION}
+
+
 import tkinter as tk
 import os
 import tempfile
