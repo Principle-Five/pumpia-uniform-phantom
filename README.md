@@ -58,8 +58,8 @@ The following corrections can be applied:
 - Slice Thickness
 - Number of Averages
 
-These are shown in the `user corrected SNR` field, bandwidth and number of phase encode steps can be normalised to a specific referance value.
-The `corrected SNR` field has all of these on, and the bandwidth and number of phase encode steps are normalised to one.
+These are shown in the `user corrected SNR` field, specific reference values can be provided for each correction.
+The `corrected SNR` field has all of these on, and the reference values are normalised to one.
 
 A button for showing the subtraction image is included.
 
